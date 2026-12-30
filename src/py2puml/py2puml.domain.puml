@@ -11,8 +11,8 @@ class py2puml.domain.umlrelation.UmlRelation {
   type: RelType
 }
 class py2puml.domain.inspection.Inspection {
-  items_by_fqn: Any
-  relations: Any
+  items_by_fqn: Dict[str, UmlItem]
+  relations: List[UmlRelation]
 }
 class py2puml.domain.umlclass.UmlAttribute {
   name: str
