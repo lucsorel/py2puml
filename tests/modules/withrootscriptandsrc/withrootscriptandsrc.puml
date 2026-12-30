@@ -6,9 +6,9 @@ class withrootscriptandsrc.argshandler.ArgsHandler {
   args: str
 }
 class withrootscriptandsrc.Args {
-  arg1: Any
-  arg2: Any
-  arg3: Any
+  arg1: str
+  arg2: str
+  arg3: str
 }
 class withrootscriptandsrc.argshandler.Logger {
   log_level: int
