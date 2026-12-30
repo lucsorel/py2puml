@@ -285,6 +285,7 @@ I'm thankful to [all the people who have contributed](https://github.com/lucsore
 * [Luis Fernando Villanueva Pérez](https://github.com/jonykalavera)
 * [Konstantin Zangerle](https://github.com/justkiddingcode)
 * [Mieszko](https://github.com/0xmzk)
+* [Dearmoments](https://github.com/Dearmoments)
 
 ### Pull requests and code conventions
 
