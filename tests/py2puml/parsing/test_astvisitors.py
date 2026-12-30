@@ -1,9 +1,9 @@
 from ast import AST, get_source_segment, parse
 from inspect import getsource
 from textwrap import dedent
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Literal, Tuple, Union
 
-from pytest import mark
+from pytest import mark, raises
 
 from py2puml.parsing.astvisitors import (
     AssignedVariablesCollector,
@@ -250,6 +250,29 @@ def test_AssignedVariablesCollector_multiple_assignments_separate_variable_from_
             },
         ),
         (
+            str(Literal['full', 'minimal']),
+            "Literal['full', 'minimal']",
+            ['typing.Literal'],
+            {'__name__': 'testmodule', 'Literal': Literal},
+        ),
+        (
+            'Dict[Literal["a.b,c", "x] | y"], domain.Person]',
+            "Dict[Literal['a.b,c', 'x] | y'], Person]",
+            ['typing.Dict', 'typing.Literal', 'domain.Person'],
+            {
+                '__name__': 'testmodule',
+                'Dict': Dict,
+                'Literal': Literal,
+                'domain': {'Person': {'__module__': 'domain', '__name__': 'Person'}},
+            },
+        ),
+        (
+            'Literal [-1, True] | None',
+            'Literal[-1, True] | None',
+            ['typing.Literal', 'builtins.None'],
+            {'__name__': 'testmodule', 'Literal': Literal},
+        ),
+        (
             # new test case for Tuple[int, ...]
             'typing.Tuple[int, ...]',
             'Tuple[int, ...]',
@@ -276,3 +299,8 @@ def test_shorten_compound_type_annotation(
     )
     assert shortened_annotation == short_annotation
     assert full_namespaced_definitions == namespaced_definitions
+
+
+def test_invalid_literal_annotation():
+    with raises(ValueError, match='invalid type annotation'):
+        shorten_compound_type_annotation("Literal['open'", ModuleResolver(MockedInstance({'__name__': 'testmodule'})))

@@ -1,3 +1,5 @@
+import ast
+import re
 from ast import (
     AnnAssign,
     Assign,
@@ -194,6 +196,32 @@ class ConstructorVisitor(NodeVisitor):
         return None, []
 
 
+def _shorten_with_literals(annotation: expr, module_resolver: ModuleResolver) -> Tuple[str, List[str]]:
+    """Keep Literal values together, even when a string contains type delimiters."""
+    if isinstance(annotation, Subscript):
+        name = ast.unparse(annotation.value)
+        if name in ('Literal', 'typing.Literal', 'typing_extensions.Literal'):
+            # Literal arguments describe values and cannot introduce class relationships.
+            annotation.value = Name(id='Literal', ctx=ast.Load())
+            return ast.unparse(annotation), ['typing.Literal']
+
+        short_name, types = _shorten_types(name, module_resolver)
+        args = annotation.slice.elts if isinstance(annotation.slice, ast.Tuple) else [annotation.slice]
+        short_args: List[str] = []
+        for arg_node in args:
+            short_arg, arg_types = _shorten_with_literals(arg_node, module_resolver)
+            short_args.append(short_arg)
+            types.extend(arg_types)
+        return f'{short_name}[{", ".join(short_args)}]', types
+
+    if isinstance(annotation, BinOp) and isinstance(annotation.op, ast.BitOr):
+        left, left_types = _shorten_with_literals(annotation.left, module_resolver)
+        right, right_types = _shorten_with_literals(annotation.right, module_resolver)
+        return f'{left} | {right}', left_types + right_types
+
+    return _shorten_types(ast.unparse(annotation), module_resolver)
+
+
 def shorten_compound_type_annotation(type_annotation: str, module_resolver: ModuleResolver) -> Tuple[str, List[str]]:
     """
     In the string representation of a compound type annotation, the elementary types can be prefixed by their packages or sub-packages.
@@ -202,6 +230,16 @@ def shorten_compound_type_annotation(type_annotation: str, module_resolver: Modu
       (note: a space is inserted after each coma for readability sake)
     - a list of the fully-qualified types involved in the annotation: ['typing.Dict', 'datetime.datetime', 'typing.List', 'mymodule.Worker']
     """
+    if type_annotation and re.search(r'\bLiteral\s*\[', type_annotation):
+        try:
+            annotation = ast.parse(type_annotation, mode='eval').body
+        except SyntaxError as error:
+            raise ValueError(f'{type_annotation} seems to be an invalid type annotation') from error
+        return _shorten_with_literals(annotation, module_resolver)
+    return _shorten_types(type_annotation, module_resolver)
+
+
+def _shorten_types(type_annotation: str, module_resolver: ModuleResolver) -> Tuple[str, List[str]]:
     compound_type_parts: List[str] = CompoundTypeSplitter(type_annotation, module_resolver.module.__name__).get_parts()
     compound_short_type_parts: List[str] = []
     associated_types: List[str] = []
